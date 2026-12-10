@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>طلبيات منولي</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c8262c">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="طلبيات منولي"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="icons/icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,7 +64,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 <header class="top">
   <div class="wrap">
     <div class="brand"><img src="logo.png" alt=""><div><div class="bn">طلبيات منولي</div><div class="bs">ORDERS · BISAN</div></div></div>
-    <div class="whorow"><div class="who" id="who"></div><button type="button" class="btn g sm" id="logout">خروج</button></div>
+    <div class="whorow"><div class="who" id="who"></div><button type="button" class="btn sm" id="install" hidden>تثبيت التطبيق</button><button type="button" class="btn g sm" id="logout">خروج</button></div>
   </div>
   <div class="wrap"><div class="tabs" role="tablist">
     <button class="tab" role="tab" id="t-new" data-v="new" aria-selected="true">طلبية جديدة</button>
@@ -505,6 +510,12 @@ $('#logout').addEventListener('click',async()=>{await sb.auth.signOut()});
 sb.auth.onAuthStateChange((ev,session)=>{if(session)setTimeout(()=>startApp(session),0);else showLogin()});
 sb.auth.getSession().then(({data})=>{if(!data.session)showLogin()});
 }
+</script>
+<script>
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+let _ip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();_ip=e;document.getElementById('install').hidden=false});
+document.getElementById('install').addEventListener('click',async()=>{if(!_ip)return;_ip.prompt();await _ip.userChoice;_ip=null;document.getElementById('install').hidden=true});
+addEventListener('appinstalled',()=>{document.getElementById('install').hidden=true});
 </script>
 </body>
 </html>
