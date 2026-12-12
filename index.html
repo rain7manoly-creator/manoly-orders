@@ -95,6 +95,9 @@ main .wrap{padding-block:16px 60px;display:grid;gap:14px}
 .lnk{border:0;background:none;color:var(--red);font-weight:600;cursor:pointer;padding:8px;min-height:40px}
 .rbar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 4px 13px;background:var(--sf2);border-bottom:1px solid var(--line);font-size:12px;color:var(--grey)}
 .rbar .lnk{font-size:15px;padding:6px 14px}
+mark{background:#ffe08a;color:inherit;border-radius:3px;padding:0 1px}
+.lastp{display:block;font-size:11px;font-weight:600;color:var(--ok);margin-top:1px}
+.rbar b{color:var(--ink)}
 .opt.added{background:var(--ok-t)}.addq{color:var(--ok);font-size:13px}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1.5px solid var(--line);border-radius:11px;overflow:hidden;background:var(--sf2)}
 .seg button{border:0;border-inline-start:1px solid var(--line);background:none;min-height:46px;font:700 16px var(--lat);cursor:pointer;color:var(--grey)}
@@ -116,7 +119,7 @@ main .wrap{padding-block:16px 60px;display:grid;gap:14px}
     <div>
       <label class="lbl" for="cq">الزبون (دليل)</label>
       <div id="custPick" class="srch">
-        <input id="cq" class="in" type="search" autocomplete="off" placeholder="اكتب اسم الزبون أو رقم الدليل…" aria-label="بحث عن زبون">
+        <input id="cq" class="in" type="search" autocomplete="off" placeholder="اكتب جزءاً من اسم الزبون أو رقمه… (أو اضغط لرؤية آخر الزبائن)" aria-label="بحث عن زبون">
         <div id="cres" class="res" hidden></div>
       </div>
       <div id="custChosen" class="chosen" hidden><div><span class="code" id="ccode"></span> <span class="nm" id="cname"></span></div><button class="lnk" id="cchange" type="button">تغيير</button></div>
@@ -173,7 +176,7 @@ select.in{appearance:auto}
     <div class="lines-h"><h2>الأصناف</h2><span id="lcount">لا أصناف بعد</span></div>
     <div class="sec" style="padding-bottom:4px">
       <div class="srch">
-        <input id="iq" class="in" type="search" autocomplete="off" placeholder="ابحث عن صنف: ساندويش 17، WPLY10006، مفصلة…" aria-label="بحث عن صنف">
+        <input id="iq" class="in" type="search" autocomplete="off" placeholder="ابحث عن صنف: ساندويش 17، WPLY10006… (أو اضغط لرؤية أصناف الزبون)" aria-label="بحث عن صنف">
         <div id="ires" class="res" hidden></div>
       </div>
     </div>
@@ -254,7 +257,7 @@ select.in{appearance:auto}
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm=s=>String(s||'').toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْـ]/g,'').replace(/\s+/g,' ');
+const norm=s=>String(s||'').toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآٱ]/g,'ا').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْـ]/g,'').replace(/\s+/g,' ');
 const fmt=n=>(Math.round(n*1000)/1000).toLocaleString('en-US',{maximumFractionDigits:3});
 const money=n=>(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -289,9 +292,14 @@ const loadData=()=>Promise.all(['customers.json','items.json','prices.json','pri
   getJSON('lastpaid.json').then(x=>{LAST=x||{};renderLines()}).catch(()=>{});
 }).catch(()=>{$('#dataStamp').textContent='تعذّر تحميل القوائم. أعد فتح الصفحة.'});
 
-function search(idx,arr,q,max){const toks=norm(q).trim().split(' ').filter(Boolean);if(!toks.length)return{hits:[],total:0};const hits=[];let total=0;
-  for(let k=0;k<idx.length;k++){const s=idx[k];if(toks.every(t=>s.includes(t))){total++;if(hits.length<max)hits.push(arr[k])}}
-  const q0=norm(q).trim();hits.sort((a,b)=>(norm(a[0])===q0?-1:0)-(norm(b[0])===q0?-1:0));return{hits,total}}
+function search(idx,arr,q,max){const toks=norm(q).trim().split(' ').filter(Boolean);if(!toks.length)return{hits:[],total:0};const sc=[];
+  for(let k=0;k<idx.length;k++){const s=idx[k];let ok=true,p=0;
+    for(const t of toks){const i=s.indexOf(t);if(i<0){ok=false;break}
+      if(i===0)p+=(s.startsWith(t+' ')?100:60);else if(s.includes(' '+t+' ')||s.endsWith(' '+t))p+=30;else if(s.includes(' '+t))p+=20;else p+=5}
+    if(ok)sc.push([p-s.length*0.01+(arr[k][3]>0?3:0),k])}
+  sc.sort((a,b)=>b[0]-a[0]);return{hits:sc.slice(0,max).map(x=>arr[x[1]]),total:sc.length}}
+function hl(text,q){const toks=String(q||'').trim().split(/\s+/).filter(x=>x&&x.length<40).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));if(!toks.length)return esc(text);
+  try{return String(text).split(new RegExp('('+toks.join('|')+')','gi')).map((p,i)=>i%2?'<mark>'+esc(p)+'</mark>':esc(p)).join('')}catch(e){return esc(text)}}
 
 /* ---------- prices ---------- */
 const pAt=(ri,lv)=>{const r=PR[ri];if(!r)return null;const v=r[4+lv];return v==null?null:v};
@@ -303,21 +311,28 @@ function lastFor(code){const c=order.customer&&order.customer[0];return c?LAST[c
 function repriceAll(){for(const l of order.lines)if(l.pr!=null&&!l.manual){const v=pAt(l.pr,order.level);l.price=v==null?'':String(v);l.conf=false}}
 
 /* ---------- dropdown helper ---------- */
-function picker(inp,box,run,pick){let cur=[],sel=-1;
-  const draw=()=>{const q=inp.value;if(!q.trim()){box.hidden=true;return}const {hits,total,html}=run(q);cur=hits;sel=hits.length?0:-1;box.innerHTML=html+(total>hits.length?`<div class="more">${total-hits.length} نتيجة أخرى — اكتب أكثر للتضييق</div>`:'')+(!total?'<div class="more">لا نتائج</div>':'');box.hidden=false;mark()};
+function picker(inp,box,run,pick,empty){let cur=[],sel=-1;
+  const draw=()=>{const q=inp.value;if(!q.trim()){if(!empty){box.hidden=true;return}const r=empty();if(!r||!r.hits.length){box.hidden=true;return}cur=r.hits;sel=-1;box.innerHTML=r.html;box.hidden=false;mark();return}const {hits,total,html}=run(q);cur=hits;sel=hits.length?0:-1;box.innerHTML=html+(total>hits.length?`<div class="more">${total-hits.length} نتيجة أخرى — اكتب أكثر للتضييق</div>`:'')+(!total?'<div class="more">لا نتائج</div>':'');box.hidden=false;mark()};
   const mark=()=>box.querySelectorAll('.opt').forEach((o,i)=>o.classList.toggle('on',i===sel));
   let _dt;inp.addEventListener('input',()=>{clearTimeout(_dt);_dt=setTimeout(draw,60)});inp.addEventListener('focus',draw);
-  inp.addEventListener('keydown',e=>{if(box.hidden)return;if(e.key==='ArrowDown'){sel=Math.min(sel+1,cur.length-1);mark();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);mark();e.preventDefault()}else if(e.key==='Enter'&&sel>=0){pick(cur[sel]);e.preventDefault()}else if(e.key==='Escape')box.hidden=true});
+  inp.addEventListener('keydown',e=>{if(box.hidden)return;if(e.key==='Enter'){clearTimeout(_dt);draw()}if(e.key==='ArrowDown'){sel=Math.min(sel+1,cur.length-1);mark();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);mark();e.preventDefault()}else if(e.key==='Enter'&&sel>=0){pick(cur[sel]);e.preventDefault()}else if(e.key==='Escape')box.hidden=true});
   box.addEventListener('mousedown',e=>e.preventDefault());
   box.addEventListener('click',e=>{const o=e.target.closest('.opt');if(o)pick(cur[+o.dataset.i])});
   inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,120));
   return {draw,close:()=>{box.hidden=true}};
 }
-picker($('#cq'),$('#cres'),q=>{const r=search(cIdx,CUST,q,30);r.html=r.hits.map((c,i)=>`<button type="button" class="opt" data-i="${i}"><span class="code">${esc(c[0])}</span><span class="nm">${esc(c[1])}</span><span></span></button>`).join('');return r},
-  c=>{order.customer=[c[0],c[1]];const rg=ls.get('reg.'+c[0],'');if(rg)order.region=rg;$('#cq').value='';$('#cres').hidden=true;persist();renderOrderForm();$('#iq').focus()});
-const itemPicker=picker($('#iq'),$('#ires'),q=>{const r=search(iIdx,ITEMS,q,40);r.html=(r.hits.length?`<div class="rbar"><span>اضغط على كل صنف تريده — كل ضغطة تضيف 1</span><button type="button" class="lnk" data-done>تم</button></div>`:'')+r.hits.map((it,i)=>{const ln=order.lines.find(l=>l.code===it[0]);return `<button type="button" class="opt${ln?' added':''}" data-i="${i}"><span class="code">${esc(it[0])}</span><span class="nm">${esc(it[1])}</span><span class="stk${it[3]<=0?' z':''}">${ln?`<b class="addq">✓ ×${esc(fmt(+ln.qty||0))}</b>`:`${fmt(it[3])} ${esc(it[2])}`}</span></button>`}).join('');return r},
-  it=>{const ex=order.lines.find(l=>l.code===it[0]);if(ex)ex.qty=(+ex.qty||0)+1;else{const l={code:it[0],name:it[1],unit:it[2],qty:1,price:'',note:'',pr:null,manual:false};const lp=lastFor(it[0]);if(lp)applyFixed(l,lp[0],'L');else if(BP[it[0]]!=null)applyFixed(l,BP[it[0]],'P');else{const ri=autoRow(it[0]);if(ri!=null)applyRow(l,ri)}order.lines.push(l)}
-    persist();renderLines();itemPicker.draw();const row=document.querySelector(`.ln[data-c="${CSS.escape(it[0])}"]`);if(row){row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}});
+const custOpt=(c,i,q)=>`<button type="button" class="opt" data-i="${i}"><span class="code">${hl(c[0],q)}</span><span class="nm">${hl(c[1],q)}</span><span></span></button>`;
+picker($('#cq'),$('#cres'),q=>{const r=search(cIdx,CUST,q,40);r.html=r.hits.map((c,i)=>custOpt(c,i,q)).join('');return r},
+  c=>{{const rc=ls.get('recentC',[]).filter(x=>x[0]!==c[0]);rc.unshift([c[0],c[1]]);ls.set('recentC',rc.slice(0,10))}order.customer=[c[0],c[1]];const rg=ls.get('reg.'+c[0],'');if(rg)order.region=rg;$('#cq').value='';$('#cres').hidden=true;persist();renderOrderForm();$('#iq').focus()},
+  ()=>{const rc=ls.get('recentC',[]);return{hits:rc,html:'<div class="rbar"><span>آخر الزبائن الذين اخترتهم</span></div>'+rc.map((c,i)=>custOpt(c,i,'')).join('')}});
+const itemOpt=(it,i,q)=>{const ln=order.lines.find(l=>l.code===it[0]);const lp=lastFor(it[0]);return `<button type="button" class="opt${ln?' added':''}" data-i="${i}"><span class="code">${hl(it[0],q)}</span><span class="nm">${hl(it[1],q)}${lp?`<span class="lastp">آخر سعر لهذا الزبون ${money(lp[0])}</span>`:''}</span><span class="stk${it[3]<=0?' z':''}">${ln?`<b class="addq">✓ ×${esc(fmt(+ln.qty||0))}</b>`:`${fmt(it[3])} ${esc(it[2])}`}</span></button>`};
+const doneBar=n=>n?`<div class="rbar"><span>اضغط على كل صنف تريده — كل ضغطة تضيف 1</span><button type="button" class="lnk" data-done>تم</button></div>`:'';
+function boughtItems(){const c=order.customer&&order.customer[0];if(!c)return [];const pre=c+'|';const out=[];for(const k in LAST){if(k.startsWith(pre))out.push([k.slice(pre.length),LAST[k][1]||''])}
+  out.sort((a,b)=>String(b[1]).localeCompare(String(a[1])));const m=ITEMMAP();return out.map(x=>m.get(x[0])).filter(Boolean).slice(0,40)}
+const itemPicker=picker($('#iq'),$('#ires'),q=>{const r=search(iIdx,ITEMS,q,60);r.html=doneBar(r.hits.length)+r.hits.map((it,i)=>itemOpt(it,i,q)).join('');return r},
+  it=>{const ex=order.lines.find(l=>l.code===it[0]);if(ex)ex.qty=(+ex.qty||0)+1;else{{const ri=ls.get('recentI',[]).filter(x=>x!==it[0]);ri.unshift(it[0]);ls.set('recentI',ri.slice(0,20))}const l={code:it[0],name:it[1],unit:it[2],qty:1,price:'',note:'',pr:null,manual:false};const lp=lastFor(it[0]);if(lp)applyFixed(l,lp[0],'L');else if(BP[it[0]]!=null)applyFixed(l,BP[it[0]],'P');else{const ri=autoRow(it[0]);if(ri!=null)applyRow(l,ri)}order.lines.push(l)}
+    persist();renderLines();itemPicker.draw();const row=document.querySelector(`.ln[data-c="${CSS.escape(it[0])}"]`);if(row){row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash')}},
+  ()=>{let h=boughtItems();let t='أصناف اشتراها هذا الزبون سابقاً — الأحدث أولاً';if(!h.length){const m=ITEMMAP();h=ls.get('recentI',[]).map(c=>m.get(c)).filter(Boolean);t='آخر الأصناف التي استخدمتها'}return{hits:h,html:h.length?'<div class="rbar"><span>'+t+'</span><button type="button" class="lnk" data-done>تم</button></div>'+h.map((it,i)=>itemOpt(it,i,'')).join(''):''}});
 $('#ires').addEventListener('click',e=>{if(e.target.closest('[data-done]')){$('#iq').value='';itemPicker.close();$('#iq').blur()}});
 $('#cchange').addEventListener('click',()=>{order.customer=null;persist();renderOrderForm();$('#cq').focus()});
 
