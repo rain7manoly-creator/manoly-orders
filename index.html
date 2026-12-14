@@ -95,6 +95,10 @@ main .wrap{padding-block:16px 60px;display:grid;gap:14px}
 .lnk{border:0;background:none;color:var(--red);font-weight:600;cursor:pointer;padding:8px;min-height:40px}
 .rbar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 4px 13px;background:var(--sf2);border-bottom:1px solid var(--line);font-size:12px;color:var(--grey)}
 .rbar .lnk{font-size:15px;padding:6px 14px}
+.wrapc{flex-wrap:wrap;overflow:visible}
+.drv{margin-top:5px;display:inline-block;background:var(--ink);color:#fff;border-radius:8px;padding:3px 11px;font-size:13px;font-weight:700}.drv.none{background:var(--sf2);color:var(--grey);font-weight:400}
+.csub{margin:6px 2px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--sf2);border-radius:10px;padding:6px 12px;font-size:14px;flex-wrap:wrap}.csub span{font-size:12px;color:var(--grey)}.csub select{width:auto;min-height:36px;padding:4px 8px;display:inline-block;font-size:14px}
+.drvedit{padding:10px 14px;border-top:1px solid var(--line);display:grid;gap:6px}
 mark{background:#ffe08a;color:inherit;border-radius:3px;padding:0 1px}
 .lastp{display:block;font-size:11px;font-weight:600;color:var(--ok);margin-top:1px}
 .rbar b{color:var(--ink)}
@@ -246,6 +250,7 @@ select.in{appearance:auto}
     <button class="chip" data-f="all" aria-pressed="false">الكل</button>
   </div>
   <div class="filters" id="rchips" role="group" aria-label="المنطقة"></div>
+  <div class="filters" id="dchips" role="group" aria-label="السائق"></div>
   <input id="oq" class="in" type="search" placeholder="بحث في الطلبيات بالزبون أو الصنف…" aria-label="بحث في الطلبيات">
   <div class="dayrow"><label for="oday">اليوم:</label><input id="oday" class="in lat" type="date" aria-label="عرض يوم واحد"><button type="button" class="btn g sm" id="oall">كل الأيام</button><button type="button" class="btn g sm" id="otoday">اليوم</button></div>
   <div id="olist" style="display:grid;gap:10px"><div class="empty">جارٍ تحميل الطلبيات…</div></div>
@@ -265,9 +270,11 @@ const ls={get(k,d){try{const v=localStorage.getItem('mo.'+k);return v==null?d:JS
 const ST={new:'جديدة',entered:'أُدخلت في بيسان',cancelled:'ملغاة'};
 const REGIONS=['الخليل','رام الله','بيت لحم','جنين','نابلس','طولكرم','قلقيلية','سلفيت','طوباس','أريحا','القدس','أخرى'];
 $('#oreg').innerHTML='<option value="">اختر المنطقة…</option>'+REGIONS.map(r=>`<option value="${r}">${r}</option>`).join('');
-let rfilter='';
+let rfilter='',dfilter='';
+const DRIVERS=['أبو يوسف (محمد نوفل)','محمد الرفاتي','حسام ربايعة','خليل جبران','تامر دنون'];
+const canEdit=o=>typeof IS_ADMIN==='undefined'||IS_ADMIN||(o.createdBy===me&&o.status==='new');
 const needsConf=l=>l.price!==''&&l.price!=null&&!l.manual&&!l.conf;
-const blank=()=>({customer:null,region:'',date:today(),salesman:ls.get('sm',''),level:ls.get('lvl',1),note:'',lines:[]});
+const blank=()=>({customer:null,region:'',drivers:[],date:today(),salesman:ls.get('sm',''),level:ls.get('lvl',1),note:'',lines:[]});
 
 const BP_DATE='2026-12-08';
 let CUST=[],ITEMS=[],cIdx=[],iIdx=[],PR=[],prIdx=[],PMAP={},BP={},LAST={},pCat='',picking=null;
@@ -399,7 +406,7 @@ $('#saveBtn').addEventListener('click',async()=>{if(!validate()||!db)return;cons
   const un=order.lines.findIndex(needsConf);if(un>=0){m.className='msg er';m.textContent='أكّد الأسعار أولاً ('+order.lines.filter(needsConf).length+')';const rr=document.querySelector(`.ln[data-i="${un}"]`);if(rr)rr.scrollIntoView({block:'center',behavior:'smooth'});return}
   b.disabled=true;m.className='msg';m.textContent='جارٍ الحفظ…';
   const now=Date.now();const id=editingId||('o'+now.toString(36)+Math.random().toString(36).slice(2,6));const prev=ORDERS.find(o=>o.id===id);
-  const doc={customer:order.customer,date:order.date,salesman:order.salesman||'',level:'N'+(order.level+1),region:order.region||'',note:order.note||'',
+  const doc={customer:order.customer,date:order.date,salesman:order.salesman||'',level:'N'+(order.level+1),region:order.region||'',drivers:order.drivers||[],car:order.car||0,note:order.note||'',
     lines:order.lines.map(l=>({code:l.code,name:l.name,unit:l.unit,qty:+l.qty,price:l.price===''?null:+l.price,note:l.note||'',priceFrom:l.manual?(l.price===''?'':'سعر يدوي'):l.from==='L'?'آخر سعر للزبون':l.from==='P'?'سعر بيسان P':l.pr!=null&&PR[l.pr]?'قائمة '+PR[l.pr][0]+' · N'+(order.level+1):(l.price===''?'':'سعر يدوي')})),
     status:prev?prev.status:'new',bisanNo:prev?prev.bisanNo||'':'',createdBy:prev?prev.createdBy:me,createdByName:prev?(prev.createdByName||''):myName,createdAt:prev?prev.createdAt:now,updatedAt:now,updatedBy:me};
   try{await db.collection('orders').doc(id).set(doc);ls.set('reg.'+doc.customer[0],doc.region);const saved={id,...doc};m.className='msg ok';m.innerHTML=(editingId?'تم حفظ التعديل ✓':'تم حفظ الطلبية ✓')+' <button type="button" class="btn g sm" data-x="pdf">PDF</button> <button type="button" class="btn g sm" data-x="png">صورة PNG</button>';m._o=saved;resetForm();setTimeout(()=>{if(m._o===saved){m.textContent='';m._o=null}},45000)}
@@ -409,18 +416,18 @@ $('#smsg').addEventListener('click',e=>{const x=e.target.closest('[data-x]');con
 
 /* ---------- export PDF / PNG ---------- */
 function loadLib(src,test){return new Promise((res,rej)=>{if(test()){res();return}const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('تعذّر تحميل المكتبة'));document.head.appendChild(sc)})}
-function sheetHtml(o,wp){const tot=oTotal(o);const rows=o.lines.map((l,i)=>{const t=l.price==null?null:l.qty*l.price;return `<tr><td style="text-align:center;color:#777">${i+1}</td><td><div style="font-weight:700">${esc(l.name)}</div><div style="font-size:11px;color:#888;direction:ltr;text-align:right">${esc(l.code)}${l.note?' · '+esc(l.note):''}</div></td><td style="text-align:center;white-space:nowrap"><span dir="ltr">${fmt(l.qty)} ${esc(l.unit)}</span></td>${wp?`<td style="text-align:center">${l.price==null?'—':money(l.price)}</td><td style="text-align:center;font-weight:700">${t==null?'—':money(t)}</td>`:''}</tr>`}).join('');
+function sheetHtml(o,wp,wd){const tot=oTotal(o);const rows=o.lines.map((l,i)=>{const t=l.price==null?null:l.qty*l.price;return `<tr><td style="text-align:center;color:#777">${i+1}</td><td><div style="font-weight:700">${esc(l.name)}</div><div style="font-size:11px;color:#888;direction:ltr;text-align:right">${esc(l.code)}${l.note?' · '+esc(l.note):''}</div></td><td style="text-align:center;white-space:nowrap"><span dir="ltr">${fmt(l.qty)} ${esc(l.unit)}</span></td>${wp?`<td style="text-align:center">${l.price==null?'—':money(l.price)}</td><td style="text-align:center;font-weight:700">${t==null?'—':money(t)}</td>`:''}</tr>`}).join('');
   const th='padding:8px 10px;background:#f1f1f1;font-size:12px;color:#555;text-align:center';
   return `<div style="width:794px;background:#fff;color:#222;direction:rtl;font-family:inherit;padding:0 0 28px">
-  <div style="background:#c8262c;color:#fff;padding:22px 30px;display:flex;align-items:center;gap:16px"><img src="logo.png" style="width:56px;height:56px;border-radius:8px;background:#fff"><div><div style="font-size:24px;font-weight:700">شركة منولي العالمية للأخشاب</div><div style="font-size:13px;opacity:.9">طلبية مبيعات</div></div></div>
-  ${o.region?`<div style="padding:18px 30px 0;display:flex"><div style="background:#c8262c;color:#fff;font-size:26px;font-weight:700;padding:8px 26px;border-radius:10px">المنطقة: ${esc(o.region)}</div></div>`:''}
+  <div style="background:#c8262c;color:#fff;padding:22px 30px;display:flex;align-items:center;gap:16px"><img src="logo.png" style="width:60px;height:60px"><div><div style="font-size:24px;font-weight:700">شركة منولي العالمية للأخشاب</div><div style="font-size:13px;opacity:.9">طلبية مبيعات</div></div></div>
+  ${(o.region||(wd&&(o.drivers||[]).length))?`<div style="padding:18px 30px 0;display:flex;gap:12px;flex-wrap:wrap">${o.region?`<div style="background:#c8262c;color:#fff;font-size:26px;font-weight:700;padding:8px 26px;border-radius:10px">المنطقة: ${esc(o.region)}</div>`:''}${wd&&(o.drivers||[]).length?`<div style="background:#333;color:#fff;font-size:20px;font-weight:700;padding:12px 22px;border-radius:10px">السائق: ${o.drivers.map(esc).join(' + ')}</div>`:''}</div>`:''}
   <div style="padding:22px 30px 6px;display:flex;justify-content:space-between;gap:20px;font-size:15px"><div><div style="color:#888;font-size:12px">الزبون</div><div style="font-size:20px;font-weight:700">${esc(o.customer[1])}</div></div><div style="text-align:left"><div style="color:#888;font-size:12px">التاريخ</div><div style="font-size:18px;font-weight:700"><span dir="ltr">${esc(dstr(o.date))}</span></div></div></div>
   <div style="padding:10px 30px"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th style="${th};width:36px">#</th><th style="${th};text-align:right">الصنف</th><th style="${th}">الكمية</th>${wp?`<th style="${th}">السعر</th><th style="${th}">المجموع</th>`:''}</tr></thead><tbody>${rows.replace(/<tr>/g,'<tr style="border-bottom:1px solid #e6e6e6">').replace(/<td/g,'<td style="padding:9px 10px;vertical-align:top"').replace(/<td style="padding:9px 10px;vertical-align:top" style="/g,'<td style="padding:9px 10px;vertical-align:top;')}</tbody></table></div>
   ${wp&&tot?`<div style="margin:6px 30px 0;display:flex;justify-content:space-between;border-top:2px solid #222;padding-top:10px;font-size:18px;font-weight:700"><span>المجموع</span><span>${money(tot)}</span></div>`:''}
   ${o.note?`<div style="margin:14px 30px 0;font-size:13px;color:#555">ملاحظات: ${esc(o.note)}</div>`:''}
   </div>`}
-async function exportOrder(o,kind,wp,btn){const old=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='جارٍ التجهيز…'}
-  const box=document.createElement('div');box.style.cssText='position:fixed;left:-10000px;top:0;z-index:-1';box.innerHTML=sheetHtml(o,wp);document.body.appendChild(box);
+async function exportOrder(o,kind,wp,btn,wd){const old=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='جارٍ التجهيز…'}
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-10000px;top:0;z-index:-1';box.innerHTML=sheetHtml(o,wp,wd!==false);document.body.appendChild(box);
   try{await loadLib('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>window.html2canvas);
     const im=box.querySelector('img');if(im&&im.decode)try{await im.decode()}catch(_){}
     if(document.fonts&&document.fonts.ready)await document.fonts.ready;
@@ -451,43 +458,58 @@ $('#pickCancel').addEventListener('click',()=>{picking=null;show('new')});
 /* ---------- orders list ---------- */
 for(const c of document.querySelectorAll('#v-orders .chip'))c.addEventListener('click',()=>{filter=c.dataset.f;for(const x of document.querySelectorAll('#v-orders .chip'))x.setAttribute('aria-pressed',x===c);renderOrders()});
 $('#oq').addEventListener('input',renderOrders);
+$('#dchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;dfilter=c.dataset.dv;renderOrders()});
 $('#rchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;rfilter=c.dataset.r;renderOrders()});
 $('#oday').addEventListener('input',renderOrders);$('#oall').addEventListener('click',()=>{$('#oday').value='';renderOrders()});$('#otoday').addEventListener('click',()=>{$('#oday').value=today();renderOrders()});
 async function resolveNames(ids){for(const id of ids){const p=PROFILES[id];if(p)names[id]=p.full_name||p.username||''}}
 function dstr(d){if(!d)return'';const [y,m,dd]=d.split('-');return `${+dd}/${+m}/${y}`}
 const oTotal=o=>o.lines.reduce((s,l)=>s+(l.price==null?0:l.qty*l.price),0);
 function renderOrders(){const q=norm($('#oq').value).trim();const toks=q.split(' ').filter(Boolean);
-  const base=ORDERS.filter(o=>(filter==='all'||o.status===filter)&&(!$('#oday').value||o.date===$('#oday').value)&&(!toks.length||toks.every(t=>norm(o.customer.join(' ')+' '+o.lines.map(l=>l.code+' '+l.name).join(' ')+' '+(o.bisanNo||'')+' '+(o.createdByName||names[o.createdBy]||'')).includes(t))));
-  const rc={};for(const o of base){const k=o.region||'_';rc[k]=(rc[k]||0)+1}
+  const base=ORDERS.filter(o=>(filter==='all'||o.status===filter)&&(!$('#oday').value||o.date===$('#oday').value)&&(!toks.length||toks.every(t=>norm(o.customer.join(' ')+' '+o.lines.map(l=>l.code+' '+l.name).join(' ')+' '+(o.bisanNo||'')+' '+(o.createdByName||names[o.createdBy]||'')+' '+(o.drivers||[]).join(' ')).includes(t))));
+  const byD=o=>!dfilter||(dfilter==='_'?!(o.drivers||[]).length:(o.drivers||[]).includes(dfilter));const byR=o=>!rfilter||(o.region||'_')===rfilter;
+  const rc={};for(const o of base.filter(byD)){const k=o.region||'_';rc[k]=(rc[k]||0)+1}
   const rl=[...REGIONS.filter(r=>rc[r]),...(rc._?['_']:[])];if(rfilter&&!rc[rfilter])rfilter='';
-  $('#rchips').innerHTML=rl.length?`<button class="chip" data-r="" aria-pressed="${!rfilter}">كل المناطق (${base.length})</button>`+rl.map(r=>`<button class="chip" data-r="${r}" aria-pressed="${rfilter===r}">${r==='_'?'بدون منطقة':r} (${rc[r]})</button>`).join(''):'';
-  const L=base.filter(o=>!rfilter||(o.region||'_')===rfilter);
+  $('#rchips').innerHTML=rl.length?`<button class="chip" data-r="" aria-pressed="${!rfilter}">كل المناطق (${base.filter(byD).length})</button>`+rl.map(r=>`<button class="chip" data-r="${r}" aria-pressed="${rfilter===r}">${r==='_'?'بدون منطقة':r} (${rc[r]})</button>`).join(''):'';
+  const dc={};let nod=0;const bR=base.filter(byR);for(const o of bR){const dd=o.drivers||[];if(!dd.length)nod++;for(const d of dd)dc[d]=(dc[d]||0)+1}
+  if(dfilter&&dfilter!=='_'&&!dc[dfilter])dfilter='';if(dfilter==='_'&&!nod)dfilter='';
+  $('#dchips').innerHTML=(Object.keys(dc).length||nod)?`<button class="chip" data-dv="" aria-pressed="${!dfilter}">كل السائقين (${bR.length})</button>`+DRIVERS.filter(d=>dc[d]).map(d=>`<button class="chip" data-dv="${esc(d)}" aria-pressed="${dfilter===d}">${esc(d)} (${dc[d]})</button>`).join('')+(nod?`<button class="chip" data-dv="_" aria-pressed="${dfilter==='_'}">بدون سائق (${nod})</button>`:''):'';
+  const L=base.filter(o=>byR(o)&&byD(o));
   $('#nNew').textContent=ORDERS.filter(o=>o.status==='new').length||'';
   if(!L.length){$('#olist').innerHTML=`<div class="empty">${ORDERS.length?'لا طلبيات بهذا الفلتر.':'لا طلبيات بعد. احفظ أول طلبية من تبويب «طلبية جديدة».'}</div>`;return}
-  const ri=o=>{const k=REGIONS.indexOf(o.region||'');return k<0?99:k};L.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||ri(a)-ri(b)||(b.createdAt||0)-(a.createdAt||0));
-  let lastDay=null;const dayInfo={};for(const o of L){const d=dayInfo[o.date]||(dayInfo[o.date]={n:0,t:0});d.n++;d.t+=oTotal(o)||0;const rk=o.date+'|'+(o.region||'');dayInfo[rk]=(dayInfo[rk]||0)+1}
-  let lastReg=null;
+  const ri=o=>{const k=REGIONS.indexOf(o.region||'');return k<0?99:k};L.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||ri(a)-ri(b)||(a.car||99)-(b.car||99)||(b.createdAt||0)-(a.createdAt||0));
+  let lastDay=null;const dayInfo={};for(const o of L){const d=dayInfo[o.date]||(dayInfo[o.date]={n:0,t:0});d.n++;d.t+=oTotal(o)||0;const rk=o.date+'|'+(o.region||'');dayInfo[rk]=(dayInfo[rk]||0)+1;const ck=rk+'|'+(o.car||0);dayInfo[ck]=(dayInfo[ck]||0)+1}
+  let lastReg=null,lastCK=null;const isAdm=typeof IS_ADMIN==='undefined'||IS_ADMIN;
+  const carDrv=(d,r,c)=>{const x=ORDERS.find(y=>y.date===d&&(y.region||'')===r&&(y.car||0)===c&&(y.drivers||[]).length);return x?x.drivers:[]};
   $('#olist').innerHTML=L.map(o=>{const isOpen=open.has(o.id);const by=o.createdByName||names[o.createdBy]||'';const tot=oTotal(o);
-    let hd='';if(o.date!==lastDay){lastDay=o.date;const d=dayInfo[o.date];lastReg=null;hd=`<div class="dayh"><div>${esc(dstr(o.date))}${o.date===today()?' · اليوم':''}</div><span>${d.n} طلبية${d.t?' · '+money(d.t):''}</span></div>`}
-    const rg=o.region||'';if(rg!==lastReg){lastReg=rg;hd+=`<div class="rsub"><div>${esc(rg||'بدون منطقة')}</div><span>${dayInfo[o.date+'|'+rg]} طلبية</span></div>`}
-    const nop=o.lines.filter(l=>l.price==null).length;
+    let hd='';if(o.date!==lastDay){lastDay=o.date;const d=dayInfo[o.date];lastReg=null;lastCK=null;hd=`<div class="dayh"><div>${esc(dstr(o.date))}${o.date===today()?' · اليوم':''}</div><span>${d.n} طلبية${d.t?' · '+money(d.t):''}</span></div>`}
+    const rg=o.region||'';if(rg!==lastReg){lastReg=rg;hd+=`<div class="rsub"><div>${esc(rg?'طلبيات '+rg:'طلبيات بدون منطقة')}</div><span>${dayInfo[o.date+'|'+rg]} طلبية</span></div>`;lastCK=null}
+    const cr=o.car||0;const ck=o.date+'|'+rg+'|'+cr;if(ck!==lastCK){lastCK=ck;const gd=carDrv(o.date,rg,cr);hd+=`<div class="csub"><div><b>${cr?'سيارة '+cr:'غير موزعة على سيارة'}</b>${cr?' · السائق: '+(isAdm?`<select class="in" data-cdr="${esc(ck)}" aria-label="سائق السيارة"><option value="">— اختر السائق —</option>${DRIVERS.map(d=>`<option value="${esc(d)}"${gd[0]===d?' selected':''}>${esc(d)}</option>`).join('')}</select>`:`<b>${esc(gd.join(' + ')||'لم يُحدد')}</b>`):''}</div><span>${dayInfo[ck]} طلبية</span></div>`}
+    const nop=o.lines.filter(l=>l.price==null).length;const dr=o.drivers||[];
+    const sib=ORDERS.filter(x=>x.date===o.date&&(x.region||'')===(o.region||''));const nc=Math.max(2,...sib.map(x=>(x.car||0)+1));
+    const drvEdit=canEdit(o)?`<div class="drvedit"><span class="lbl">السيارة التي ستحمل هذه الطلبية</span><div class="filters wrapc"><button type="button" class="chip" data-car="0" aria-pressed="${!o.car}">بدون</button>${Array.from({length:nc},(_,i)=>`<button type="button" class="chip" data-car="${i+1}" aria-pressed="${(o.car||0)===i+1}">سيارة ${i+1}</button>`).join('')}</div></div>`:'';
     return hd+`<article class="card ord" data-id="${esc(o.id)}">
     <button class="oh" type="button" data-tog aria-expanded="${isOpen}"><div><div class="nm">${esc(o.customer[1])}</div>
       <div class="sub who">الموظف: <b>${esc(by||'غير معروف')}</b></div>
+      <div class="drv${o.car?'':' none'}">${o.car?'سيارة '+o.car+' · '+(dr.length?'السائق: '+dr.map(esc).join(' + '):'لم يُحدد السائق'):'غير موزعة على سيارة'}</div>
       <div class="sub"><span class="code">${esc(o.customer[0])}</span> · ${esc(dstr(o.date))} · ${o.lines.length} صنف${o.level?' · '+esc(o.level):''}${nop?' · <b class="miss">'+nop+' بلا سعر</b>':''}${tot?' · <b class="lat">'+money(tot)+'</b>':''}${o.bisanNo?' · بيسان <b class="lat">'+esc(o.bisanNo)+'</b>':''}</div></div>
       <span class="pill ${esc(o.status)}">${esc(ST[o.status]||o.status)}</span></button>
     ${isOpen?`<div class="ob"><table><thead><tr><th>الصنف</th><th style="text-align:left">الكمية</th><th style="text-align:left">السعر</th></tr></thead><tbody>
       ${o.lines.map(l=>`<tr><td><div class="nm">${esc(l.name)}</div><div class="stk"><span class="code">${esc(l.code)}</span>${l.priceFrom?' · '+esc(l.priceFrom):''}${l.note?' · '+esc(l.note):''}</div></td><td class="n">${fmt(l.qty)} ${esc(l.unit)}</td><td class="n">${l.price==null?'<span class="miss">بلا سعر</span>':money(l.price)}</td></tr>`).join('')}
       </tbody></table>${o.note?`<div class="onote">ملاحظات: ${esc(o.note)}</div>`:''}${o.salesman?`<div class="onote">مندوب المبيعات: <span class="lat">${esc(o.salesman)}</span></div>`:''}
+      ${drvEdit}
       <div class="oact">${o.status==='new'?`${IS_ADMIN?'<input class="in lat" data-bno placeholder="رقم طلبية بيسان" aria-label="رقم طلبية بيسان"><button class="btn sm" data-act="entered">أُدخلت في بيسان</button>':''}${(IS_ADMIN||o.createdBy===me)?'<button class="btn g sm" data-act="edit">تعديل</button><button class="btn g sm" data-act="cancelled">إلغاء</button>':''}`:(IS_ADMIN?`<button class="btn g sm" data-act="new">إرجاع إلى «جديدة»</button>`:'')}
-      <button class="btn g sm" data-act="copy">نسخ كنص</button><label class="wp"><input type="checkbox" data-wp checked> مع الأسعار</label><button class="btn g sm" data-act="pdf">PDF</button><button class="btn g sm" data-act="png">صورة PNG</button><span class="msg" data-m></span></div></div>`:''}</article>`}).join('')}
+      <button class="btn g sm" data-act="copy">نسخ كنص</button><label class="wp"><input type="checkbox" data-wp checked> مع الأسعار</label><label class="wp"><input type="checkbox" data-wd checked> مع السائق</label><button class="btn g sm" data-act="pdf">PDF</button><button class="btn g sm" data-act="png">صورة PNG</button><span class="msg" data-m></span></div></div>`:''}</article>`}).join('')}
+$('#olist').addEventListener('change',async e=>{const sel=e.target.closest('[data-cdr]');if(!sel)return;if(!(typeof IS_ADMIN==='undefined'||IS_ADMIN))return;const [date,rg,cr]=sel.dataset.cdr.split('|');const v=sel.value;
+  const tg=ORDERS.filter(o=>o.date===date&&(o.region||'')===rg&&(o.car||0)===+cr&&o.status!=='cancelled');for(const o of tg)o.drivers=v?[v]:[];renderOrders();
+  try{await Promise.all(tg.map(o=>{const upd={...o,updatedAt:Date.now(),updatedBy:me};delete upd.id;return db.collection('orders').doc(o.id).set(upd)}))}catch(err){alert('لم تُحفظ بعض التغييرات')}});
 $('#olist').addEventListener('click',async e=>{const card=e.target.closest('.ord');if(!card)return;const id=card.dataset.id;const o=ORDERS.find(x=>x.id===id);if(!o)return;
   if(e.target.closest('[data-tog]')){open.has(id)?open.delete(id):open.add(id);renderOrders();return}
+  const cc=e.target.closest('[data-car]');if(cc){if(!canEdit(o))return;const n=+cc.dataset.car;let drs=[];if(n){const sb=ORDERS.find(x=>x.id!==o.id&&x.date===o.date&&(x.region||'')===(o.region||'')&&(x.car||0)===n&&(x.drivers||[]).length);if(sb)drs=sb.drivers}const upd={...o,car:n,drivers:drs,updatedAt:Date.now(),updatedBy:me};delete upd.id;o.car=n;o.drivers=drs;renderOrders();try{await db.collection('orders').doc(id).set(upd)}catch(err){alert('لم يُحفظ تغيير السيارة')}return}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;const m=card.querySelector('[data-m]');
   if(act==='copy'){const t=`طلبية — ${o.customer[1]} (${o.customer[0]})\n${dstr(o.date)}${o.level?' · '+o.level:''}\n`+o.lines.map(l=>`• ${l.code} ${l.name} — ${fmt(l.qty)} ${l.unit}${l.price!=null?' × '+money(l.price):''}${l.note?' ('+l.note+')':''}`).join('\n')+(oTotal(o)?`\nالمجموع: ${money(oTotal(o))}`:'')+(o.note?`\nملاحظات: ${o.note}`:'');
     try{await navigator.clipboard.writeText(t);m.className='msg ok';m.textContent='نُسخت ✓'}catch(_){m.className='msg er';m.textContent='تعذّر النسخ'}return}
-  if(act==='pdf'||act==='png'){const wp=card.querySelector('[data-wp]');exportOrder(o,act,wp?wp.checked:true,a);return}
-  if(act==='edit'){const lv=o.level?(+o.level.slice(1)-1):ls.get('lvl',1);order={customer:o.customer,region:o.region||'',date:o.date,salesman:o.salesman,level:lv,note:o.note,lines:o.lines.map(l=>({code:l.code,name:l.name,unit:l.unit,qty:l.qty,note:l.note||'',price:l.price==null?'':String(l.price),pr:null,manual:l.price!=null}))};editingId=id;persist();renderOrderForm();show('new');window.scrollTo(0,0);return}
+  if(act==='pdf'||act==='png'){const wp=card.querySelector('[data-wp]');{const wd=card.querySelector('[data-wd]');exportOrder(o,act,wp?wp.checked:true,a,wd?wd.checked:true)}return}
+  if(act==='edit'){const lv=o.level?(+o.level.slice(1)-1):ls.get('lvl',1);order={customer:o.customer,region:o.region||'',drivers:o.drivers||[],car:o.car||0,date:o.date,salesman:o.salesman,level:lv,note:o.note,lines:o.lines.map(l=>({code:l.code,name:l.name,unit:l.unit,qty:l.qty,note:l.note||'',price:l.price==null?'':String(l.price),pr:null,manual:l.price!=null}))};editingId=id;persist();renderOrderForm();show('new');window.scrollTo(0,0);return}
   const upd={...o,status:act,updatedAt:Date.now(),updatedBy:me};delete upd.id;
   if(act==='entered'){const bn=card.querySelector('[data-bno]').value.trim();upd.bisanNo=bn}
   if(act==='new')upd.bisanNo='';
