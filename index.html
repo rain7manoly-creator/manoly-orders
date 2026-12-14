@@ -277,7 +277,7 @@ let db=null,user=null,me=null,IS_ADMIN=false,PROFILES={},ORDERS=[],filter='new',
 
 /* ---------- views ---------- */
 const VIEWS=['new','orders','prices','staff'];
-function show(v){if(!VIEWS.includes(v))v='new';for(const t of document.querySelectorAll('.tab'))t.setAttribute('aria-selected',t.dataset.v===v);for(const x of VIEWS)$('#v-'+x).hidden=x!==v;if(v!=='prices'&&picking!=null){picking=null;renderPrices()}if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}
+function show(v){if(!VIEWS.includes(v))v='new';for(const t of document.querySelectorAll('.tab'))t.setAttribute('aria-selected',t.dataset.v===v);for(const x of VIEWS)$('#v-'+x).hidden=x!==v;if(v!=='prices'&&picking!=null){picking=null;renderPrices()}if(location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){}}}
 for(const t of document.querySelectorAll('.tab'))t.addEventListener('click',()=>{if(t.dataset.v==='prices')picking=null;show(t.dataset.v);if(t.dataset.v==='prices')renderPrices()});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 show(location.hash.slice(1));
