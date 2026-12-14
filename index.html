@@ -280,6 +280,12 @@ const BP_DATE='2026-12-08';
 let CUST=[],ITEMS=[],cIdx=[],iIdx=[],PR=[],prIdx=[],PMAP={},BP={},LAST={},pCat='',picking=null;
 let order=ls.get('draft',null)||blank(); if(order.level==null)order.level=ls.get('lvl',1);
 let editingId=ls.get('editing',null);
+if(!editingId&&order.date!==today())order.date=today();
+let curDay=today();
+function dayRoll(){const t=today();if(t===curDay)return;const prev=curDay;curDay=t;
+  if(!editingId&&order.date!==t){order.date=t;ls.set('draft',order);const od=document.getElementById('odate');if(od)od.value=t}
+  const dd=document.getElementById('oday');if(dd&&dd.value===prev)dd.value=t;if(typeof renderOrders==='function')renderOrders()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)dayRoll()});addEventListener('focus',dayRoll);setInterval(dayRoll,60000);
 let db=null,user=null,me=null,IS_ADMIN=false,PROFILES={},ORDERS=[],filter='new',open=new Set(),names={},myName='';
 
 /* ---------- views ---------- */
@@ -460,6 +466,7 @@ for(const c of document.querySelectorAll('#v-orders .chip'))c.addEventListener('
 $('#oq').addEventListener('input',renderOrders);
 $('#dchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;dfilter=c.dataset.dv;renderOrders()});
 $('#rchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;rfilter=c.dataset.r;renderOrders()});
+$('#oday').value=today();
 $('#oday').addEventListener('input',renderOrders);$('#oall').addEventListener('click',()=>{$('#oday').value='';renderOrders()});$('#otoday').addEventListener('click',()=>{$('#oday').value=today();renderOrders()});
 async function resolveNames(ids){for(const id of ids){const p=PROFILES[id];if(p)names[id]=p.full_name||p.username||''}}
 function dstr(d){if(!d)return'';const [y,m,dd]=d.split('-');return `${+dd}/${+m}/${y}`}
